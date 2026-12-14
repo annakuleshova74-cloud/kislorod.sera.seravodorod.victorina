@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Химическая ёлка — зажги огоньки!</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: radial-gradient(ellipse at top, #1a1a3e 0%, #0a0a1a 60%, #000 100%);
+    min-height:100vh; color:#fff; overflow-x:hidden;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .sky { position:fixed; inset:0; z-index:0; pointer-events:none; }
+  .sky span { position:absolute; width:2px; height:2px; background:#fff; border-radius:50%;
+    animation: twinkle 3s infinite ease-in-out; }
+  @keyframes twinkle { 0%,100%{opacity:.2} 50%{opacity:1} }
+  .snow { position:fixed; top:-10px; color:#fff; z-index:1; pointer-events:none;
+    animation: fall linear infinite; text-shadow:0 0 4px #fff; }
+  @keyframes fall {
+    0% { transform: translateY(-10px) translateX(0) rotate(0deg); opacity:1; }
+    100% { transform: translateY(105vh) translateX(30px) rotate(360deg); opacity:.6; }
+  }
+  h1 { margin:22px 0 6px; font-size:clamp(26px,5.5vw,56px); letter-spacing:1px;
+    text-shadow:0 0 12px #ff5, 0 0 24px #f80; z-index:2; }
+  .sub { font-size:clamp(14px,2.5vw,20px); color:#9ad; margin-bottom:12px; z-index:2; }
+  .counter { font-size:clamp(15px,2.5vw,20px); margin-bottom:16px; z-index:2;
+    background:rgba(255,255,255,.08); padding:8px 20px; border-radius:20px;
+    border:1px solid rgba(255,255,255,.2); }
+  
+  /* Контейнер для ёлки и финала */
+  .game-container {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+    width: 100%;
+    max-width: 1400px;
+    padding: 20px;
+  }
+  
+  .tree-wrap { width: min(92vw, 720px); flex-shrink: 0; }
+  svg { width:100%; height:auto; display:block; }
+  
+  .garland { fill:none; stroke:rgba(255,220,120,.3); stroke-width:2.5;
+    stroke-linecap:round; stroke-linejoin:round; transition:stroke .5s; }
+  .garland.lit { stroke:rgba(255,220,120,.85); filter:drop-shadow(0 0 6px #fd5); }
+  
+  .light { cursor:pointer; }
+  .light .hit-area { fill:transparent; stroke:none; }
+  .light .bulb { fill:#222; stroke:#555; stroke-width:1.5; transition:all .4s; }
+  .light .sym { fill:#777; font-size:14px; font-weight:bold; text-anchor:middle;
+    dominant-baseline:middle; pointer-events:none; transition:all .4s; }
+  .light:hover .bulb { stroke:#fff; stroke-width:2.5; filter:drop-shadow(0 0 8px currentColor); }
+  .light.lit .bulb { animation: glow 2s infinite alternate; stroke:#fff; stroke-width:2; }
+  .light.lit .sym { fill:#fff; font-size:15px; }
+  @keyframes glow { from{filter:drop-shadow(0 0 3px currentColor)} to{filter:drop-shadow(0 0 16px currentColor)} }
+  
+  #star .core { fill:#333; stroke:#555; stroke-width:1.5; transition:1s; }
+  #star.lit .core { fill:#ffd700; stroke:#fff; filter:drop-shadow(0 0 25px #ff0) drop-shadow(0 0 50px #f80); }
+  #star .rays { opacity:0; transition:1.2s; }
+  #star.lit .rays { opacity:1; animation: spin 8s linear infinite; transform-origin:center; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none;
+    align-items:center; justify-content:center; z-index:10; padding:14px; }
+  .modal.open { display:flex; }
+  .card { background:linear-gradient(160deg,#141430,#0a0a18); border:2px solid #4a4a8a;
+    border-radius:18px; padding:22px; width:min(94vw,520px); box-shadow:0 0 40px #335; }
+  .qnum { color:#8af; font-size:13px; letter-spacing:2px; }
+  .qtext { font-size:17px; margin:8px 0 16px; line-height:1.4; }
+  .opt { display:block; width:100%; text-align:left; margin:8px 0; padding:11px 14px;
+    background:#1c1c3a; border:1.5px solid #444; border-radius:10px; color:#eee;
+    font-size:15px; cursor:pointer; transition:.15s; }
+  .opt:hover { border-color:#8af; background:#262650; }
+  .opt.right { background:#134d13; border-color:#4f4; }
+  .opt.wrong { background:#5a1414; border-color:#f55; }
+  .feedback { margin-top:14px; font-size:14px; line-height:1.4; min-height:20px; }
+  .feedback.ok { color:#7f7; } .feedback.no { color:#faa; }
+  .close { margin-top:14px; padding:9px 22px; background:#3a3a7a; border:none;
+    color:#fff; border-radius:10px; cursor:pointer; font-size:14px; }
+  .close:hover { background:#4a4a9a; }
+  
+  /* Финал — появляется сбоку от ёлки */
+  .final {
+    display: none;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    max-width: 400px;
+    animation: slideIn 0.8s ease;
+  }
+  .final.open { display: flex; }
+  @keyframes slideIn { from{opacity:0; transform:translateX(30px)} to{opacity:1; transform:translateX(0)} }
+  .final h2 { font-size:clamp(32px,5vw,52px); color:#ffd700; text-shadow:0 0 20px #f80, 0 0 40px #ff0; margin-bottom:14px; line-height:1.2; }
+  .final p { font-size:clamp(16px,2.2vw,20px); line-height:1.5; margin-bottom:20px; }
+  .restart-btn { padding:14px 28px; background:#ffd700; color:#000; border:none; border-radius:12px;
+    font-size:clamp(15px,2vw,18px); font-weight:bold; cursor:pointer; white-space:nowrap;
+    box-shadow:0 0 20px rgba(255,215,0,.5); transition:transform .2s; }
+  .restart-btn:hover { transform:scale(1.05); }
+  
+  .confetti { position:fixed; top:-10px; width:10px; height:14px; z-index:21; animation:fall linear forwards; }
+  
+  /* На мобильных — финал снизу */
+  @media (max-width: 1100px) {
+    .game-container { flex-direction: column; }
+    .final { max-width: 90vw; text-align: center; align-items: center; }
+  }
+</style>
+</head>
+<body>
+<div class="sky" id="sky"></div>
+<h1>🧪 Химическая ёлка</h1>
+<div class="sub">Зажги все 18 огоньков на гирлянде и доберись до звезды!</div>
+<div class="counter">Зажжено: <b id="lit">0</b> / 18</div>
+
+<div class="game-container">
+  <div class="tree-wrap">
+    <svg viewBox="0 0 500 620" id="tree">
+      <defs>
+        <clipPath id="treeClip">
+          <path d="M250 70 L120 250 L170 250 L90 400 L150 400 L60 540 L440 540 L350 400 L410 400 L330 250 L380 250 Z"/>
+        </clipPath>
+      </defs>
+      <rect x="235" y="540" width="30" height="40" fill="#5a3a1a"/>
+      <path d="M200 580 L300 580 L285 615 L215 615 Z" fill="#b33" stroke="#f55"/>
+      <path d="M250 70 L120 250 L170 250 L90 400 L150 400 L60 540 L440 540 L350 400 L410 400 L330 250 L380 250 Z"
+            fill="rgba(20,60,30,.35)" stroke="rgba(80,255,120,.25)" stroke-width="2"/>
+      <g>
+        <rect x="90" y="555" width="40" height="35" fill="#c33" stroke="#fff"/>
+        <rect x="108" y="555" width="4" height="35" fill="#ffd700"/>
+        <rect x="370" y="555" width="40" height="35" fill="#36c" stroke="#fff"/>
+        <rect x="388" y="555" width="4" height="35" fill="#ffd700"/>
+        <rect x="220" y="560" width="50" height="40" fill="#3a3" stroke="#fff"/>
+        <rect x="243" y="560" width="4" height="40" fill="#ffd700"/>
+      </g>
+      <g id="star">
+        <g class="rays" stroke="#ffd700" stroke-width="2">
+          <line x1="250" y1="10" x2="250" y2="60"/><line x1="210" y1="35" x2="290" y2="35"/>
+          <line x1="222" y1="17" x2="278" y2="53"/><line x1="278" y1="17" x2="222" y2="53"/>
+        </g>
+        <polygon class="core" points="250,15 258,38 282,38 262,52 270,75 250,60 230,75 238,52 218,38 242,38"/>
+      </g>
+      <path id="garland-path" class="garland" clip-path="url(#treeClip)" d=""/>
+      <g id="lights"></g>
+    </svg>
+  </div>
+  
+  <div class="final" id="final">
+    <h2>⭐ Ёлка зажжена! ⭐</h2>
+    <p>Ты дошёл до вершины и зажёг все огоньки халькогенов, кислорода и серы. С наступающим! 🎄🧪</p>
+    <button class="restart-btn" onclick="location.reload()">🔄 Начать заново</button>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="card">
+    <div class="qnum" id="qnum"></div>
+    <div class="qtext" id="qtext"></div>
+    <div id="opts"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="close" id="closeBtn">Закрыть</button>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+ {n:1, sym:"Se", c:"#7f7", x:150,y:530, q:"Общая конфигурация внешнего слоя халькогенов:", o:["ns²np²","ns²np⁴","ns²np⁵","ns²np⁶"], a:1, e:"Халькогены — 16-я группа: 6 электронов на внешнем слое = ns²np⁴ (кислород, сера и др.)."},
+ {n:2, sym:"O",  c:"#5cf", x:350,y:530, q:"Доля кислорода в земной коре:", o:["21%","47%","78%","1%"], a:1, e:"В коре кислорода почти половина — 47%. А вот в воздухе — 21%. Не путай!"},
+ {n:7, sym:"S",  c:"#fd5", x:300,y:480, q:"Самая устойчивая аллотропная модификация серы:", o:["ромбическая","моноклинная","пластическая","аморфная"], a:0, e:"При комнатной температуре стабильна ромбическая сера — та самая жёлтая, что в пакетике."},
+ {n:8, sym:"Fe", c:"#f8a", x:200,y:480, q:"Формула пирита:", o:["PbS","Cu₂S","FeS₂","ZnS"], a:2, e:"Пирит FeS₂ — «золото дураков»: блеском похож на золото, но это сульфид железа."},
+ {n:11,sym:"Pb", c:"#aaa", x:130,y:430, q:"Чёрный осадок в растворе образует сульфид:", o:["ZnS","CdS","MnS","PbS"], a:3, e:"PbS — чёрный. ZnS белый, CdS жёлтый, MnS телесный. Чёрный = свинец."},
+ {n:4, sym:"O",  c:"#8cf", x:370,y:430, q:"Физические свойства озона:", o:["бесцветный без запаха","голубой газ с запахом грозы","желто-зелёный ядовитый","жидкость без цвета"], a:1, e:"Озон O₃ — голубоватый газ с характерным запахом после грозы, растворим в воде лучше O₂."},
+ {n:6, sym:"H",  c:"#f77", x:320,y:380, q:"Связь O–O в пероксиде водорода H₂O₂:", o:["ионная","ковалентная полярная","ковалентная неполярная","водородная"], a:2, e:"Два одинаковых атома кислорода → связь ковалентная неполярная (электронная пара «пополам»)."},
+ {n:15,sym:"S",  c:"#fd5", x:180,y:380, q:"Верно о пластической сере:", o:["твёрдая жёлтая кристалл","образуется при резком охлаждении расплава ромбической серы","циклы S₈-«корона»","самая устойчивая"], a:1, e:"Пластическая сера — это расплав ромбической серы, который резко охладили в воду: длинные цепи зацепились, тянется как резина."},
+ {n:12,sym:"O",  c:"#7f7", x:110,y:330, q:"Область применения H₂O₂:", o:["вулканизация","кровоостанавливающее","спички","борьба с насекомыми"], a:1, e:"Перекись в аптечке — антисептик и кровоостанавливающее. Вспенивается, выталкивая грязь из раны."},
+ {n:5, sym:"K",  c:"#b8f", x:390,y:330, q:"O₂ в лаборатории разложением:", o:["CaCO₃","Cu(OH)₂","KNO₃","Na₂SO₄"], a:2, e:"Нитрат калия KNO₃ при нагревании даёт кислород. CaCO₃ даёт CO₂, гидроксид меди — просто оксид."},
+ {n:9, sym:"S",  c:"#f8a", x:330,y:280, q:"H₂S в лаборатории получают:", o:["S+H₂","FeS+HCl","CuS+H₂O","SO₂+H₂O"], a:1, e:"Сульфид железа + соляная кислота = сероводород. Простой обмен, идёт при обычной температуре."},
+ {n:16,sym:"S",  c:"#fd5", x:170,y:280, q:"Верно о сероводороде:", o:["легче воздуха без запаха","сильная одноосновная кислота","применяется для люминофоров и полупроводников","сильный окислитель"], a:2, e:"H₂S применяют для сульфидных люминофоров и полупроводников. Сам он тяжелее воздуха и вонючий."},
+ {n:10,sym:"S",  c:"#f77", x:160,y:230, q:"Вещество из цистеина, расслабляющее гладкие мышцы:", o:["озон","H₂O₂","сероводород","SO₂"], a:2, e:"H₂S в малых дозах — газ-сигнальщик в теле, расслабляет сосуды и мышцы. Да, тот самый «тухлый» газ."},
+ {n:3, sym:"F",  c:"#5cf", x:340,y:230, q:"Кислород НЕ реагирует ни при каких условиях с:", o:["медью","сероводородом","фтором","аммиаком"], a:2, e:"С фтором кислород не реагирует — фтор сильнее, сам «забирает» электроны. С остальными — горит/окисляет."},
+ {n:13,sym:"O",  c:"#8cf", x:310,y:180, q:"Верно об озоне:", o:["защита от ИК-излучения","вязкая жидкость","стерилизация и очистка воды","слабее O₂"], a:2, e:"Озон — мощнейший окислитель: им стерилизуют инструменты и очищают воду. От УФ, а не от ИК, защищает."},
+ {n:17,sym:"S",  c:"#fd5", x:190,y:180, q:"Минералы, где сера в степени окисления +6:", o:["киноварь и гипс","свинцовый блеск и глауберова","гипс и глауберова","цинковая обманка и пирит"], a:2, e:"Гипс CaSO₄·2H₂O и глауберова соль Na₂SO₄ — сульфаты, там S = +6. В пирите и блеске сера отрицательна."},
+ {n:14,sym:"Ne", c:"#b8f", x:210,y:130, q:"Ряд, где ВСЕ не реагируют с кислородом:", o:["Cl₂, Ne, Br₂","H₂S, Ne, Cl₂","C₂H₆, Br₂, Ar","N₂, Cl₂, NH₃"], a:0, e:"Cl₂, Ne, Br₂ — кислород с ними не реагирует. А H₂S горит, NH₃ окисляется, этан горит."},
+ {n:18,sym:"H",  c:"#f77", x:290,y:130, q:"Верно о H₂O₂:", o:["O = −2","линейная плоская","разлагается в присутствии MnO₂ на H₂O и O₂","для автогенной сварки"], a:2, e:"В пероксиде кислород −1, молекула «книжка» (не плоская). С MnO₂ бурно разлагается на воду и кислород."}
+];
+
+function buildGarland(){
+  const P = QUESTIONS.map(q=>[q.x,q.y]);
+  let d = `M ${P[0][0]} ${P[0][1]}`;
+  for(let i=0;i<P.length-1;i++){
+    const p0 = P[i-1] || P[i];
+    const p1 = P[i], p2 = P[i+1];
+    const p3 = P[i+2] || P[i+1];
+    const c1x = p1[0] + (p2[0]-p0[0])/6, c1y = p1[1] + (p2[1]-p0[1])/6;
+    const c2x = p2[0] - (p3[0]-p1[0])/6, c2y = p2[1] - (p3[1]-p1[1])/6;
+    d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2[0]} ${p2[1]}`;
+  }
+  document.getElementById('garland-path').setAttribute('d', d);
+}
+buildGarland();
+
+const g = document.getElementById('lights');
+QUESTIONS.forEach((q,i)=>{
+  const grp = document.createElementNS('http://www.w3.org/2000/svg','g');
+  grp.setAttribute('class','light'); grp.setAttribute('data-i',i); grp.style.color = q.c;
+  grp.innerHTML = `
+    <circle class="hit-area" cx="${q.x}" cy="${q.y}" r="24" pointer-events="all"/>
+    <circle class="bulb" cx="${q.x}" cy="${q.y}" r="15"/>
+    <text class="sym" x="${q.x}" y="${q.y+1}">${q.sym}</text>`;
+  grp.addEventListener('click',()=>openQ(i));
+  g.appendChild(grp);
+});
+
+let litCount = 0;
+const errored = new Set(), litSet = new Set();
+const modal = document.getElementById('modal');
+function openQ(i){
+  const q = QUESTIONS[i];
+  document.getElementById('qnum').textContent = 'ВОПРОС ' + q.n;
+  document.getElementById('qtext').textContent = q.q;
+  const box = document.getElementById('opts'); box.innerHTML = '';
+  const fb = document.getElementById('feedback'); fb.textContent=''; fb.className='feedback';
+  if(litSet.has(i)){
+    fb.className='feedback ok'; fb.textContent='✅ Этот огонёк уже горит. Разбор: '+q.e;
+    modal.classList.add('open'); return;
+  }
+  q.o.forEach((txt, idx)=>{
+    const b = document.createElement('button'); b.className='opt'; b.textContent=txt;
+    b.onclick = ()=>{
+      if(litSet.has(i) || b.classList.contains('wrong')) return;
+      if(idx === q.a){
+        b.classList.add('right');
+        const first = !errored.has(i);
+        fb.className='feedback ok';
+        fb.textContent=(first?'🌟 Верно с первой попытки! ':'✅ Правильно. ')+q.e;
+        litSet.add(i); lightUp(i, first);
+      } else {
+        b.classList.add('wrong'); errored.add(i);
+        fb.className='feedback no';
+        fb.textContent='Не тот вариант. Подумай ещё раз и нажми правильный — огонёк загорится тусклее, но загорится!';
+      }
+    };
+    box.appendChild(b);
+  });
+  modal.classList.add('open');
+}
+function lightUp(i, bright){
+  const el = g.children[i]; el.classList.add('lit');
+  const bulb = el.querySelector('.bulb'), c = QUESTIONS[i].c;
+  bulb.style.fill = bright ? c : '#9aa';
+  bulb.style.stroke = bright ? '#fff' : '#ccc';
+  litCount++; document.getElementById('lit').textContent = litCount;
+  if(litCount > 9) document.getElementById('garland-path').classList.add('lit');
+  if(litCount === 18) setTimeout(finish, 1800);
+}
+document.getElementById('closeBtn').onclick = ()=> modal.classList.remove('open');
+function finish(){
+  modal.classList.remove('open');
+  document.getElementById('star').classList.add('lit');
+  document.getElementById('garland-path').classList.add('lit');
+  setTimeout(()=>{ document.getElementById('final').classList.add('open'); launchConfetti(); }, 1200);
+}
+function launchConfetti(){
+  const cols = ['#f55','#5cf','#7f7','#fd5','#f8a','#b8f','#fff','#ffd700'];
+  for(let k=0;k<100;k++){
+    const c = document.createElement('div'); c.className='confetti';
+    c.style.left = Math.random()*100 + 'vw';
+    c.style.background = cols[k%cols.length];
+    c.style.animationDuration = (2+Math.random()*3) + 's';
+    c.style.animationDelay = (Math.random()*2) + 's';
+    document.body.appendChild(c);
+  }
+}
+const sky = document.getElementById('sky');
+for(let i=0;i<60;i++){ const s=document.createElement('span');
+  s.style.left=Math.random()*100+'vw'; s.style.top=Math.random()*100+'vh';
+  s.style.animationDelay=Math.random()*3+'s'; sky.appendChild(s); }
+const snowflakes = ['❄','❅','❆','•','◦'];
+function createSnow(){
+  const f = document.createElement('div'); f.className='snow';
+  f.textContent = snowflakes[Math.floor(Math.random()*snowflakes.length)];
+  f.style.left = Math.random()*100 + 'vw';
+  f.style.fontSize = (8 + Math.random()*14) + 'px';
+  f.style.opacity = 0.4 + Math.random()*0.6;
+  f.style.animationDuration = (5 + Math.random()*8) + 's';
+  document.body.appendChild(f);
+  setTimeout(()=>f.remove(), 15000);
+}
+setInterval(createSnow, 250);
+for(let i=0;i<30;i++) setTimeout(createSnow, i*100);
+</script>
+</body>
+</html>
